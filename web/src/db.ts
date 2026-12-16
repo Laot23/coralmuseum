@@ -48,6 +48,8 @@ export interface ShippingItem {
   iconName: string;
   sellPrice: number;
   quality?: string;
+  /** Left out of the progress totals; only shown once shipped. */
+  optional?: boolean;
 }
 
 let itemsMap: Map<string, MuseumItem> | null = null;

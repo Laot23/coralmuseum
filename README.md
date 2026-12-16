@@ -9,7 +9,7 @@ A browser-based tracker for [Coral Island](https://store.steampowered.com/app/11
 ## Features
 
 - **Museum tab** — donation progress per category (fish, bugs, ocean, artifacts, etc.) with a progress ring, filters (all / donated / missing), and search
-- **Shipping tab** — shipped vs. not-shipped items with the same filters and search
+- **Shipping tab** — shipped vs. not-shipped items with the same filters and search (outfits, furniture, decor and tools don't count toward completion; any you've shipped are listed under Extras)
 - **100% client-side** — save files are parsed entirely in your browser using the Unreal Engine GVAS format; nothing is uploaded to a server
 - **No login required** — just drop in your `.sav` file
 
@@ -43,10 +43,12 @@ coralmuseum/
 │   └── package.json
 │
 ├── scripts/
-│   ├── build-db.py             # Builds museum-items.json from guide data
-│   └── build-shipping-db.py    # Builds shipping-items.json from guide data
+│   ├── build-db.py             # Builds museum-items.json from guide + game data
+│   ├── build-shipping-db.py    # Builds shipping-items.json from game data (icons from guide)
+│   └── game_data.py            # Loads the exports in data/game-extract
 │
 ├── data/guide-items/           # Downloaded guide + localization data
+├── data/game-extract/          # Raw item tables exported from the game files
 │
 ├── fetch_guide_items.py        # Fetches item data from coral-island-guide
 ├── extract_museum.py           # CLI: print museum state from a .sav file

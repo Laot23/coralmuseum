@@ -439,8 +439,9 @@ export function renderShippingResults(data: ShippingMap): void {
   shippingData = data;
   mergedShipping = buildMergedShipping(data);
 
-  const total = mergedShipping.length;
-  const shippedCount = mergedShipping.filter((e) => e.count > 0).length;
+  const counted = mergedShipping.filter((e) => !e.optional);
+  const total = counted.length;
+  const shippedCount = counted.filter((e) => e.count > 0).length;
   const pct = total > 0 ? Math.round((shippedCount / total) * 100) : 0;
 
   const ring = document.getElementById("shipping-progress-ring") as SVGCircleElement | null;
@@ -465,7 +466,11 @@ interface MergedShipEntry {
   category: string;
   iconName: string;
   count: number;
+  /** Shipped, but not part of the completion totals. */
+  optional: boolean;
 }
+
+const EXTRAS_CATEGORY = "Extras";
 
 let mergedShipping: MergedShipEntry[] = [];
 
@@ -477,17 +482,21 @@ function buildMergedShipping(saveData: ShippingMap): MergedShipEntry[] {
   for (const item of allShip) {
     const id = item.id;
     seen.add(id);
+    const count = saveData[id] ?? 0;
+    const optional = item.optional ?? false;
+    if (optional && count <= 0) continue;
     entries.push({
       id,
       name: getShippingItemName(id),
       category: item.category,
       iconName: item.iconName,
-      count: saveData[id] ?? 0,
+      count,
+      optional,
     });
   }
 
   for (const [id, count] of Object.entries(saveData)) {
-    if (seen.has(id)) continue;
+    if (seen.has(id) || count <= 0) continue;
     seen.add(id);
     const baseId = getShippingBaseId(id);
     const shipItem = getShippingItem(id) ?? getShippingItem(baseId);
@@ -498,6 +507,7 @@ function buildMergedShipping(saveData: ShippingMap): MergedShipEntry[] {
       category: shipItem?.category ?? dbItem?.category ?? "",
       iconName: shipItem?.iconName ?? dbItem?.iconName ?? "",
       count,
+      optional: true,
     });
   }
 
@@ -549,13 +559,15 @@ function renderShippingItems(): void {
   const allByCategory = new Map<string, MergedShipEntry[]>();
   for (const e of mergedShipping) {
     if (!matchesShippingSearch(e)) continue;
-    const cat = e.category || "Other";
+    const cat = e.optional ? EXTRAS_CATEGORY : e.category || "Other";
     let arr = allByCategory.get(cat);
     if (!arr) { arr = []; allByCategory.set(cat, arr); }
     arr.push(e);
   }
 
   const sortedCats = [...allByCategory.entries()].sort((a, b) => {
+    if (a[0] === EXTRAS_CATEGORY) return 1;
+    if (b[0] === EXTRAS_CATEGORY) return -1;
     const aShipped = a[1].filter((e) => e.count > 0).length;
     const bShipped = b[1].filter((e) => e.count > 0).length;
     const aTotal = a[1].length;
@@ -583,7 +595,7 @@ function renderShippingItems(): void {
     });
 
     container.appendChild(buildShippingCategory(
-      formatCategoryName(cat), visibleItems, shippedInCat, totalInCat,
+      formatCategoryName(cat), visibleItems, shippedInCat, totalInCat, cat === EXTRAS_CATEGORY,
     ));
   }
 
@@ -602,10 +614,11 @@ function buildShippingCategory(
   items: MergedShipEntry[],
   shipped: number,
   total: number,
+  uncounted: boolean,
 ): HTMLElement {
   const card = document.createElement("div");
   card.className = "category-card";
-  const complete = shipped === total && total > 0;
+  const complete = !uncounted && shipped === total && total > 0;
   const expanded = expandedShippingCats.has(title);
 
   card.innerHTML = `
@@ -618,11 +631,13 @@ function buildShippingCategory(
         ${complete ? `<span class="text-emerald-600 text-sm font-semibold">✓ Complete</span>` : ""}
       </div>
       <div class="flex items-center gap-3">
-        <span class="text-sm font-semibold text-bark-light">${shipped} / ${total}</span>
+        ${uncounted
+          ? `<span class="text-sm font-semibold text-bark-light">${shipped} shipped · not counted</span>`
+          : `<span class="text-sm font-semibold text-bark-light">${shipped} / ${total}</span>
         <div class="w-28 h-2.5 bg-merino-200 rounded-full overflow-hidden">
           <div class="h-full rounded-full transition-all duration-500 ${complete ? "bg-emerald-500" : "bg-gold-400"}"
                style="width: ${total > 0 ? (shipped / total) * 100 : 0}%"></div>
-        </div>
+        </div>`}
       </div>
     </div>
     ${expanded ? `<div class="category-body">
