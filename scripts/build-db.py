@@ -2,7 +2,8 @@
 Build museum-items.json for the web app.
 
 Merges item_names_en.json, items_summary.json, and per-item fish/bug/ocean
-detail into a single compact JSON file consumed by the browser.
+detail into a single compact JSON file consumed by the browser. Descriptions
+come from the game's own inventory table where it has them.
 
 Usage:
     python scripts/build-db.py
@@ -14,8 +15,8 @@ import json
 import os
 import sys
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(SCRIPT_DIR)
+from game_data import INVENTORY_PATH, ROOT, load_inventory
+
 DATA_DIR = os.path.join(ROOT, "data", "guide-items")
 OUT_PATH = os.path.join(ROOT, "web", "public", "data", "museum-items.json")
 
@@ -45,7 +46,11 @@ def main() -> int:
         if not os.path.exists(p):
             print(f"Missing: {p}\nRun fetch_guide_items.py first.", file=sys.stderr)
             return 1
+    if not os.path.exists(INVENTORY_PATH):
+        print(f"Missing: {INVENTORY_PATH}\nSee data/game-extract/README.md.", file=sys.stderr)
+        return 1
 
+    inventory = load_inventory()
     with open(names_path, "r", encoding="utf-8") as f:
         names = json.load(f)
     with open(summary_path, "r", encoding="utf-8") as f:
@@ -57,10 +62,12 @@ def main() -> int:
             continue
         iid = entry["id"]
         name_info = names.get(iid, {})
+        game_description = inventory.get(iid, {}).get("description")
         rec: dict = {
             "id": iid,
             "name": name_info.get("name", iid) if isinstance(name_info, dict) else str(name_info),
-            "description": name_info.get("description", "") if isinstance(name_info, dict) else "",
+            "description": game_description
+            or (name_info.get("description", "") if isinstance(name_info, dict) else ""),
             "category": entry.get("inventoryCategory", ""),
             "displayKey": entry.get("displayKey", ""),
             "sellPrice": entry.get("sellPrice", 0),
